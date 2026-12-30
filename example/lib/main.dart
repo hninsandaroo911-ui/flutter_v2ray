@@ -1,284 +1,173 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_v2ray/flutter_v2ray.dart';
 
 void main() {
-  runApp(const MyApp());
+  runApp(const SayarKhantApp());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class SayarKhantApp extends StatelessWidget {
+  const SayarKhantApp({super.key});
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Flutter V2Ray',
-      theme: ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.dark,
-        inputDecorationTheme: const InputDecorationTheme(
-          border: OutlineInputBorder(),
-        ),
+      title: 'Sayar Khant',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData.dark().copyWith(
+        scaffoldBackgroundColor: const Color(0xFF0A111F),
+        primaryColor: const Color(0xFF1E88E5),
       ),
-      home: const Scaffold(
-        body: HomePage(),
-      ),
+      home: const HomeScreen(),
     );
   }
 }
 
-class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+class ServerItem {
+  final String name;
+  final String flag;
+  final bool isPremium;
+  final String configLink;
+
+  ServerItem({
+    required this.name,
+    required this.flag,
+    required this.isPremium,
+    required this.configLink,
+  });
+}
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
 
   @override
-  State<HomePage> createState() => _HomePageState();
+  State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomePageState extends State<HomePage> {
-  var v2rayStatus = ValueNotifier<V2RayStatus>(V2RayStatus());
-  late final FlutterV2ray flutterV2ray = FlutterV2ray(
-    onStatusChanged: (status) {
-      v2rayStatus.value = status;
-    },
-  );
-  final config = TextEditingController();
-  bool proxyOnly = false;
-  final bypassSubnetController = TextEditingController();
-  List<String> bypassSubnets = [];
-  String? coreVersion;
+class _HomeScreenState extends State<HomeScreen> {
+  late final FlutterV2ray flutterV2ray;
+  V2RayStatus v2rayStatus = V2RayStatus();
+  int selectedServerIndex = 0;
+  String selectedTab = 'အားလုံး';
 
-  String remark = "Default Remark";
-
-  void connect() async {
-    if (await flutterV2ray.requestPermission()) {
-      flutterV2ray.startV2Ray(
-        remark: remark,
-        config: config.text,
-        proxyOnly: proxyOnly,
-        bypassSubnets: bypassSubnets,
-        notificationDisconnectButtonName: "DISCONNECT",
-      );
-    } else {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Permission Denied'),
-          ),
-        );
-      }
-    }
-  }
-
-  void importConfig() async {
-    if (await Clipboard.hasStrings()) {
-      try {
-        final String link =
-            (await Clipboard.getData('text/plain'))?.text?.trim() ?? '';
-        final V2RayURL v2rayURL = FlutterV2ray.parseFromURL(link);
-        remark = v2rayURL.remark;
-        config.text = v2rayURL.getFullConfiguration();
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Success',
-              ),
-            ),
-          );
-        }
-      } catch (error) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Error: $error',
-              ),
-            ),
-          );
-        }
-      }
-    }
-  }
-
-  void delay() async {
-    late int delay;
-    if (v2rayStatus.value.state == 'CONNECTED') {
-      delay = await flutterV2ray.getConnectedServerDelay();
-    } else {
-      delay = await flutterV2ray.getServerDelay(config: config.text);
-    }
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          '${delay}ms',
-        ),
-      ),
-    );
-  }
-
-  void bypassSubnet() {
-    bypassSubnetController.text = bypassSubnets.join("\n");
-    showDialog(
-      context: context,
-      builder: (context) => Dialog(
-        child: Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'Subnets:',
-                style: TextStyle(
-                  fontSize: 16,
-                ),
-              ),
-              const SizedBox(height: 5),
-              TextFormField(
-                controller: bypassSubnetController,
-                maxLines: 5,
-                minLines: 5,
-              ),
-              const SizedBox(height: 5),
-              ElevatedButton(
-                onPressed: () {
-                  bypassSubnets =
-                      bypassSubnetController.text.trim().split('\n');
-                  if (bypassSubnets.first.isEmpty) {
-                    bypassSubnets = [];
-                  }
-                  Navigator.of(context).pop();
-                },
-                child: const Text('Submit'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  // ဒီနေရာမှာ သင့်ဆီက v2box config link တွေကို အစားထိုးထည့်ပါ
+  final List<ServerItem> servers = [
+    ServerItem(
+      name: 'Japan Starlink',
+      flag: '🇯🇵',
+      isPremium: false,
+      configLink: 'vless://YOUR_UUID@YOUR_SERVER_IP:443?encryption=none&security=tls#Japan_Starlink',
+    ),
+    ServerItem(
+      name: 'All Sim All WiFi',
+      flag: '🇹🇭',
+      isPremium: false,
+      configLink: 'vmess://YOUR_BASE64_VMESS_CONFIG',
+    ),
+    ServerItem(
+      name: 'Singapore Fast 5G',
+      flag: '🇸🇬',
+      isPremium: true,
+      configLink: 'ss://YOUR_SHADOWSOCKS_CONFIG',
+    ),
+    ServerItem(
+      name: 'US Outline VIP',
+      flag: '🇺🇸',
+      isPremium: true,
+      configLink: 'vless://YOUR_UUID@YOUR_SERVER_IP:443?encryption=none&security=tls#US_VIP',
+    ),
+  ];
 
   @override
   void initState() {
     super.initState();
-    flutterV2ray
-        .initializeV2Ray(
-      notificationIconResourceType: "mipmap",
-      notificationIconResourceName: "ic_launcher",
-    )
-        .then((value) async {
-      coreVersion = await flutterV2ray.getCoreVersion();
-      setState(() {});
-    });
+    flutterV2ray = FlutterV2ray(
+      onStatusChanged: (status) {
+        setState(() {
+          v2rayStatus = status;
+        });
+      },
+    );
+    flutterV2ray.initializeV2Ray();
   }
 
-  @override
-  void dispose() {
-    config.dispose();
-    bypassSubnetController.dispose();
-    super.dispose();
+  void toggleConnection(ServerItem server) async {
+    if (v2rayStatus.state == 'CONNECTED') {
+      flutterV2ray.stopV2Ray();
+    } else {
+      bool hasPermission = await flutterV2ray.requestPermission();
+      if (!hasPermission) return;
+
+      V2RayURL parser = FlutterV2ray.parseFromURL(server.configLink);
+      String jsonConfig = parser.getFullConfiguration();
+
+      flutterV2ray.startV2Ray(
+        remark: server.name,
+        config: jsonConfig,
+        proxyOnly: false,
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    bool isConnected = v2rayStatus.state == 'CONNECTED';
+    ServerItem currentServer = servers[selectedServerIndex];
+
+    List<ServerItem> filteredServers = servers.where((s) {
+      if (selectedTab == 'အခမဲ့') return !s.isPremium;
+      if (selectedTab == 'PREMIUM') return s.isPremium;
+      return true;
+    }).toList();
+
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        title: const Row(
           children: [
-            const SizedBox(height: 5),
-            const Text(
-              'V2Ray Config (json):',
-              style: TextStyle(
-                fontSize: 16,
-              ),
-            ),
-            const SizedBox(height: 5),
-            TextFormField(
-              controller: config,
-              maxLines: 10,
-              minLines: 10,
-            ),
-            const SizedBox(height: 10),
-            ValueListenableBuilder(
-              valueListenable: v2rayStatus,
-              builder: (context, value, child) {
-                return Column(
-                  children: [
-                    Text(value.state),
-                    const SizedBox(height: 10),
-                    Text(value.duration),
-                    const SizedBox(height: 10),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Text('Speed:'),
-                        const SizedBox(width: 10),
-                        Text(value.uploadSpeed.toString()),
-                        const Text('↑'),
-                        const SizedBox(width: 10),
-                        Text(value.downloadSpeed.toString()),
-                        const Text('↓'),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Text('Traffic:'),
-                        const SizedBox(width: 10),
-                        Text(value.upload.toString()),
-                        const Text('↑'),
-                        const SizedBox(width: 10),
-                        Text(value.download.toString()),
-                        const Text('↓'),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Text('Core Version: $coreVersion'),
-                  ],
-                );
-              },
-            ),
-            const SizedBox(height: 10),
-            Padding(
-              padding: const EdgeInsets.all(5.0),
-              child: Wrap(
-                spacing: 5,
-                runSpacing: 5,
-                children: [
-                  ElevatedButton(
-                    onPressed: connect,
-                    child: const Text('Connect'),
-                  ),
-                  ElevatedButton(
-                    onPressed: () => flutterV2ray.stopV2Ray(),
-                    child: const Text('Disconnect'),
-                  ),
-                  ElevatedButton(
-                    onPressed: () => setState(() => proxyOnly = !proxyOnly),
-                    child: Text(proxyOnly ? 'Proxy Only' : 'VPN Mode'),
-                  ),
-                  ElevatedButton(
-                    onPressed: importConfig,
-                    child: const Text(
-                      'Import from v2ray share link (clipboard)',
-                    ),
-                  ),
-                  ElevatedButton(
-                    onPressed: delay,
-                    child: const Text('Server Delay'),
-                  ),
-                  ElevatedButton(
-                    onPressed: bypassSubnet,
-                    child: const Text('Bypass Subnet'),
-                  ),
-                ],
-              ),
+            Icon(Icons.shield_outlined, color: Color(0xFF4FC3F7)),
+            SizedBox(width: 8),
+            Text(
+              'Sayar Khant',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
             ),
           ],
         ),
       ),
-    );
-  }
-}
+      body: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Column(
+          children: [
+            GestureDetector(
+              onTap: () => toggleConnection(currentServer),
+              child: Container(
+                height: 150,
+                width: 150,
+                margin: const EdgeInsets.symmetric(vertical: 16),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: isConnected
+                        ? [const Color(0xFF00E676), const Color(0xFF0A3D2E)]
+                        : [const Color(0xFF2979FF), const Color(0xFF0D2149)],
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: isConnected
+                          ? Colors.greenAccent.withOpacity(0.3)
+                          : Colors.blueAccent.withOpacity(0.3),
+                      blurRadius: 25,
+                      spreadRadius: 5,
+                    )
+                  ],
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      isConnected ? Icons.power_settings_new : Icons.public,
+                      size: 56,
+                      color: Colors.white,
+                    ),
+                    const SizedBox(height: 6),
+                    Text
