@@ -8,7 +8,7 @@ plugins {
 android {
     namespace = "com.example.example"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+    ndkVersion = "27.0.12077973"
 
     // tun2socks is launched with ProcessBuilder from nativeLibraryDir.
     // It must be extracted to a real filesystem path, not loaded from APK.
